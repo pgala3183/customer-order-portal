@@ -7,6 +7,7 @@ A production-ready microservices system with multi-agent AI orchestration.
 - Python 3.11+
 - Node.js 18+
 - Docker Desktop (for PostgreSQL, Redis, RabbitMQ)
+- Ollama (for local AI models)
 
 ## Setup
 
@@ -28,7 +29,13 @@ A production-ready microservices system with multi-agent AI orchestration.
     npm install
     ```
 
-4.  **Start Infrastructure**:
+4.  **Setup AI Models**:
+    Ensure Ollama is installed and running, then pull the required model:
+    ```bash
+    ollama pull llama3.2:1b
+    ```
+
+5.  **Start Infrastructure**:
     Ensure Docker Desktop is running, then:
     ```bash
     cd infrastructure
@@ -59,7 +66,7 @@ A production-ready microservices system with multi-agent AI orchestration.
 - **Backend**: FastAPI Microservices (Ports 8001-8008)
 - **Gateway**: FastAPI (Port 8000)
 - **Frontend**: React + TypeScript + Vite
-- **AI**: CrewAI + LangGraph (GPT-4)
+- **AI**: LangChain + Ollama (Local LLMs)
 - **Database**: PostgreSQL
 - **Messaging**: RabbitMQ
 - **Caching**: Redis

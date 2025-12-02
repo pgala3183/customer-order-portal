@@ -6,6 +6,11 @@ async def get_inventory(db: AsyncSession, product_id: int):
     result = await db.execute(select(models.Inventory).where(models.Inventory.product_id == product_id))
     return result.scalars().first()
 
+async def get_all_inventory(db: AsyncSession, skip: int = 0, limit: int = 100):
+    result = await db.execute(select(models.Inventory).offset(skip).limit(limit))
+    return result.scalars().all()
+
+
 async def create_inventory(db: AsyncSession, inventory: schemas.InventoryCreate):
     db_inventory = models.Inventory(**inventory.dict())
     db.add(db_inventory)

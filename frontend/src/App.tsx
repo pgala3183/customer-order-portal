@@ -7,6 +7,7 @@ import OrdersPage from './pages/OrdersPage'
 import InventoryPage from './pages/InventoryPage'
 import CustomersPage from './pages/CustomersPage'
 import AnalyticsPage from './pages/AnalyticsPage'
+import ReturnsPage from './pages/ReturnsPage'
 
 function App() {
     return (
@@ -17,6 +18,7 @@ function App() {
                     <Route path="/orders" element={<OrdersPage />} />
                     <Route path="/inventory" element={<InventoryPage />} />
                     <Route path="/customers" element={<CustomersPage />} />
+                    <Route path="/returns" element={<ReturnsPage />} />
                     <Route path="/analytics" element={<AnalyticsPage />} />
                 </Routes>
                 <ChatWidget />

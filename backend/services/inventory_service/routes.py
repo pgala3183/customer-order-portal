@@ -14,6 +14,16 @@ async def create_inventory_item(
 ):
     return await crud.create_inventory(db=db, inventory=inventory)
 
+@router.get("/", response_model=list[schemas.Inventory])
+async def read_all_inventory(
+    skip: int = 0,
+    limit: int = 100,
+    db: AsyncSession = Depends(get_db)
+):
+    """Get all inventory items (unauthenticated for chatbot access)"""
+    return await crud.get_all_inventory(db, skip=skip, limit=limit)
+
+
 @router.get("/{product_id}", response_model=schemas.Inventory)
 async def read_inventory(
     product_id: int, 

@@ -1,39 +1,59 @@
-from crewai import Agent, Task, Crew
-from langchain_openai import ChatOpenAI
+"""
+Escalation Agent
+
+Handles customer escalations and creates high-priority support cases.
+"""
+
+from backend.agents.agent_framework import BaseAgent
 from backend.agents.tools.salesforce_tools import create_salesforce_case
-import os
 
-llm = ChatOpenAI(
-    model=os.getenv("OPENAI_MODEL_NAME", "gpt-4"),
-    api_key=os.getenv("OPENAI_API_KEY")
-)
 
-escalation_agent = Agent(
-    role='Escalation Manager',
-    goal='Handle high-priority and sensitive customer issues',
-    backstory="""You step in when standard support fails or when a VIP customer is involved.
-    You have the authority to offer special compensation and expedite resolutions.""",
-    verbose=True,
-    allow_delegation=True,
-    tools=[create_salesforce_case],
-    llm=llm
-)
-
-def handle_escalation(ticket_id: int, issue_description: str):
-    escalation_task = Task(
-        description=f"""
-        Review the escalated ticket {ticket_id}: "{issue_description}".
-        Determine the best course of action to resolve the issue immediately.
-        Create a high-priority Salesforce case if needed.
-        """,
-        agent=escalation_agent
+def escalate_issue(escalation_data: dict) -> dict:
+    """
+    Escalate a customer issue to management via Salesforce case.
+    
+    Args:
+        escalation_data: Dictionary containing:
+            - customer_email: str
+            - issue_description: str
+            - severity: str (Low, Medium, High, Critical)
+            - customer_name: str (optional)
+            
+    Returns:
+        Dict with escalation results
+    """
+    # Create Escalation Agent
+    agent = BaseAgent(
+        role='Customer Escalation Specialist',
+        goal='Handle escalated issues and ensure timely resolution',
+        backstory="""You are an expert in customer service escalations.
+        You create high-priority cases and route critical issues to the appropriate teams.""",
+        tools=[create_salesforce_case],
+        verbose=True,
+        max_iterations=3
     )
-
-    crew = Crew(
-        agents=[escalation_agent],
-        tasks=[escalation_task],
-        verbose=2
-    )
-
-    result = crew.kickoff()
-    return result
+    
+    severity = escalation_data.get('severity', 'High')
+    task = f"""
+    Escalate this customer issue:
+    - Customer: {escalation_data.get('customer_email')}
+    - Issue: {escalation_data.get('issue_description')}
+    - Severity: {severity}
+    
+    Steps:
+    1. Create a Salesforce case using create_salesforce_case tool
+    2. Set priority to '{severity}' or 'High' if not specified
+    3. Subject should be 'ESCALATION: {escalation_data.get('issue_description', '')[:50]}'
+    4. Include full issue description
+    
+    Final Answer should confirm case creation with the case_id.
+    """
+    
+    result = agent.execute(task, context=escalation_data)
+    
+    return {
+        "status": "ESCALATED" if "success" in result.lower() or "case" in result.lower() else "ESCALATION_FAILED",
+        "message": result,
+        "customer_email": escalation_data.get('customer_email'),
+        "severity": severity
+    }

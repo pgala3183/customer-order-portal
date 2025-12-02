@@ -40,7 +40,6 @@ async def create_order(db: AsyncSession, order: schemas.OrderCreate):
         db.add(db_item)
     
     await db.commit()
-    await db.refresh(db_order)
     
     # Record history
     history = models.OrderStateHistory(
@@ -51,7 +50,13 @@ async def create_order(db: AsyncSession, order: schemas.OrderCreate):
     db.add(history)
     await db.commit()
     
-    return db_order
+    # Eagerly load items relationship to prevent async serialization errors
+    result = await db.execute(
+        select(models.Order)
+        .options(selectinload(models.Order.items))
+        .where(models.Order.id == db_order.id)
+    )
+    return result.scalars().first()
 
 async def update_order_status(db: AsyncSession, order_id: int, status: str):
     db_order = await get_order(db, order_id)

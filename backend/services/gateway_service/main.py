@@ -33,7 +33,8 @@ async def gateway(service: str, path: str, request: Request):
     # Forward query params
     params = dict(request.query_params)
     
-    async with httpx.AsyncClient() as client:
+    # Increase timeout for AI services
+    async with httpx.AsyncClient(timeout=60.0) as client:
         try:
             # Forward body if present
             body = await request.body()

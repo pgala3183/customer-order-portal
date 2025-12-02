@@ -1,40 +1,57 @@
-from langchain.tools import tool
-import httpx
+"""
+Inventory management tools for checking and updating stock levels.
+"""
+
+from langchain_core.tools import tool
+import requests
 import os
 
-INVENTORY_SERVICE_URL = "http://localhost:8003/api/inventory"
+INVENTORY_SERVICE_URL = os.getenv("INVENTORY_SERVICE_URL", "http://localhost:8003")
+
 
 @tool
-async def check_inventory(product_id: int) -> dict:
+def check_inventory(product_id: int) -> dict:
+    """Check the inventory status for a given product ID.
+    
+    Args:
+        product_id: The ID of the product to check
+        
+    Returns:
+        Dict with quantity available and warehouse location
     """
-    Checks the inventory status for a given product ID.
-    Returns the quantity available and warehouse location.
-    """
-    async with httpx.AsyncClient() as client:
-        try:
-            response = await client.get(f"{INVENTORY_SERVICE_URL}/{product_id}")
-            if response.status_code == 200:
-                return response.json()
-            else:
-                return {"error": "Product not found"}
-        except Exception as e:
-            return {"error": str(e)}
+    try:
+        response = requests.get(f"{INVENTORY_SERVICE_URL}/{product_id}")
+        if response.status_code == 200:
+            return response.json()
+        else:
+            return {"error": "Product not found"}
+    except Exception as e:
+        return {"error": str(e)}
+
 
 @tool
-async def update_inventory(product_id: int, quantity_change: int) -> dict:
+def update_inventory(product_id: int, quantity_change: int) -> dict:
+    """Update the inventory quantity for a product.
+    
+    Args:
+        product_id: The ID of the product to update
+        quantity_change: The change in quantity (positive or negative)
+        
+    Returns:
+        Dict with updated inventory status
     """
-    Updates the inventory count for a product.
-    Use negative quantity_change to decrease stock (e.g. for orders).
-    """
-    async with httpx.AsyncClient() as client:
-        try:
-            response = await client.put(
-                f"{INVENTORY_SERVICE_URL}/{product_id}/stock",
-                json={"quantity": quantity_change}
-            )
-            if response.status_code == 200:
+    try:
+        response = requests.post(
+            f"{INVENTORY_SERVICE_URL}/update",
+            json={"product_id": product_id, "quantity_change": quantity_change}
+        )
+        if response.status_code == 200:
+            return response.json()
+        else:
+            # Attempt to return error from response if available, otherwise generic
+            try:
                 return response.json()
-            else:
-                return {"error": "Failed to update inventory"}
-        except Exception as e:
-            return {"error": str(e)}
+            except requests.exceptions.JSONDecodeError:
+                return {"error": f"Failed to update inventory: {response.text}"}
+    except Exception as e:
+        return {"error": str(e)}

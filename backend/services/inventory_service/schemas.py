@@ -1,10 +1,14 @@
 from pydantic import BaseModel
+from typing import Optional
 
 class InventoryBase(BaseModel):
-    product_id: int
-    quantity: int
-    warehouse_location: str
-    reorder_threshold: int
+    name: str
+    sku: str
+    stock: int
+    price: float
+    category: Optional[str] = None
+    warehouse_location: Optional[str] = None
+    reorder_threshold: int = 10
 
 class InventoryCreate(InventoryBase):
     pass

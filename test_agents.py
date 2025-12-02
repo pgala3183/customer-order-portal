@@ -1,16 +1,20 @@
 """
-Multi-Agent System Test Script
-This script tests all AI agents independently without requiring the full backend infrastructure.
+Multi-Agent System Test Suite (Updated for LangChain)
+
+Comprehensive tests for all 7 agents using the new LangChain framework.
 """
-import asyncio
-import sys
-import os
+
 from datetime import datetime
+from backend.agents.order_agent import process_new_order
+from backend.agents.fraud_agent import analyze_transaction
+from backend.agents.returns_agent import process_return
+from backend.agents.inventory_intelligence_agent import analyze_inventory_levels
+from backend.agents.salesforce_agent import sync_customer_data
+from backend.agents.escalation_agent import escalate_issue
+from backend.agents.orchestrator_agent import route_customer_query
 
-# Add the backend directory to the path
-sys.path.append(os.path.join(os.path.dirname(__file__), 'backend'))
 
-# Color output for better readability
+# Color codes for terminal output
 class Colors:
     HEADER = '\033[95m'
     OKBLUE = '\033[94m'
@@ -20,220 +24,245 @@ class Colors:
     FAIL = '\033[91m'
     ENDC = '\033[0m'
     BOLD = '\033[1m'
+    UNDERLINE = '\033[4m'
+
 
 def print_header(text):
-    print(f"\n{Colors.HEADER}{Colors.BOLD}{'=' * 60}{Colors.ENDC}")
-    print(f"{Colors.HEADER}{Colors.BOLD}{text.center(60)}{Colors.ENDC}")
-    print(f"{Colors.HEADER}{Colors.BOLD}{'=' * 60}{Colors.ENDC}\n")
+    print(f"\n{Colors.HEADER}{Colors.BOLD}{'='*70}{Colors.ENDC}")
+    print(f"{Colors.HEADER}{Colors.BOLD}{text}{Colors.ENDC}")
+    print(f"{Colors.HEADER}{Colors.BOLD}{'='*70}{Colors.ENDC}")
+
 
 def print_success(text):
-    print(f"{Colors.OKGREEN}[OK] {text}{Colors.ENDC}")
+    print(f"{Colors.OKGREEN}✓ {text}{Colors.ENDC}")
 
-def print_info(text):
-    print(f"{Colors.OKBLUE}[INFO] {text}{Colors.ENDC}")
 
 def print_warning(text):
-    print(f"{Colors.WARNING}[WARN] {text}{Colors.ENDC}")
+    print(f"{Colors.WARNING}⚠ {text}{Colors.ENDC}")
 
-def print_section(text):
-    print(f"\n{Colors.OKCYAN}{Colors.BOLD}--- {text} ---{Colors.ENDC}")
 
-async def test_orchestrator_agent():
-    """Test the Orchestrator Agent"""
-    print_section("Testing Orchestrator Agent")
+def print_error(text):
+    print(f"{Colors.FAIL}✗ {text}{Colors.ENDC}")
+
+
+def print_info(text):
+    print(f"{Colors.OKCYAN}ℹ {text}{Colors.ENDC}")
+
+
+def test_orchestrator_agent():
+    """Test Orchestrator Agent routing"""
+    print_header("Testing Orchestrator Agent")
+    
     try:
-        from agents.orchestrator_agent import OrchestratorAgent
-        agent = OrchestratorAgent()
-        print_success("Orchestrator Agent initialized successfully")
+        result = route_customer_query(
+            query="I need help with order #1001",
+            customer_email="test@example.com"
+        )
         
-        # Test delegation
-        result = await agent.delegate_task("I need help with order #1001")
-        print_info(f"Delegation result: {result}")
-        print_success("Orchestrator Agent test passed")
-        return True
+        if result.get('specialist'):
+            print_success(f"Orchestrator Agent: Routed to {result['specialist']}")
+            return True
+        else:
+            print_warning("Orchestrator returned no routing decision")
+            return False
+            
     except Exception as e:
-        print_warning(f"Orchestrator Agent test failed: {str(e)}")
+        print_error(f"Orchestrator Agent failed: {str(e)}")
         return False
 
-async def test_order_agent():
-    """Test the Order Processing Agent"""
-    print_section("Testing Order Processing Agent")
+
+def test_order_agent():
+    """Test Order Agent"""
+    print_header("Testing Order Agent")
+    
+    order_data = {
+        "order_id": 1001,
+        "customer_id": "cus_test123",
+        "items": [{"product_id": 1, "quantity": 2}],
+        "total_amount": 100.0
+    }
+    
     try:
-        from agents.order_agent import OrderAgent
-        agent = OrderAgent()
-        print_success("Order Agent initialized successfully")
+        result = process_new_order(order_data)
         
-        # Test order processing
-        result = await agent.process_order({
-            "customer_id": 1,
-            "items": [{"product_id": 1, "quantity": 2}],
-            "total": 259.98
-        })
-        print_info(f"Order processing result: {result}")
-        print_success("Order Agent test passed")
-        return True
+        if result.get('status'):
+            print_success(f"Order Agent: {result['status']}")
+            return True
+        else:
+            print_warning("Order Agent returned unexpected format")
+            return False
+            
     except Exception as e:
-        print_warning(f"Order Agent test failed: {str(e)}")
+        print_error(f"Order Agent failed: {str(e)}")
         return False
 
-async def test_fraud_agent():
-    """Test the Fraud Detection Agent"""
-    print_section("Testing Fraud Detection Agent")
+
+def test_fraud_agent():
+    """Test Fraud Agent"""
+    print_header("Testing Fraud Agent")
+    
+    transaction_data = {
+        "customer_id": "cus_suspicious",
+        "transaction_amount": 5500.0,
+        "transaction_count_24h": 15,
+        "customer_email": "suspicious@example.com"
+    }
+    
     try:
-        from agents.fraud_agent import FraudAgent
-        agent = FraudAgent()
-        print_success("Fraud Agent initialized successfully")
+        result = analyze_transaction(transaction_data)
         
-        # Test fraud detection
-        result = await agent.analyze_transaction({
-            "order_id": 1001,
-            "amount": 999999,  # Suspicious large amount
-            "customer_id": 1,
-            "ip_address": "192.168.1.1"
-        })
-        print_info(f"Fraud analysis result: {result}")
-        print_success("Fraud Agent test passed")
-        return True
+        if result.get('status'):
+            print_success(f"Fraud Agent: {result['status']}")
+            return True
+        else:
+            print_warning("Fraud Agent returned unexpected format")
+            return False
+            
     except Exception as e:
-        print_warning(f"Fraud Agent test failed: {str(e)}")
+        print_error(f"Fraud Agent failed: {str(e)}")
         return False
 
-async def test_returns_agent():
-    """Test the Returns Processing Agent"""
-    print_section("Testing Returns Agent")
+
+def test_returns_agent():
+    """Test Returns Agent"""
+    print_header("Testing Returns Agent")
+    
+    return_data = {
+        "return_id": 2001,
+        "order_id": 1001,
+        "customer_id": "cus_test123",
+        "items": [{"product_id": 1, "quantity": 1}],
+        "reason": "Product defective",
+        "charge_id": "ch_test123"
+    }
+    
     try:
-        from agents.returns_agent import ReturnsAgent
-        agent = ReturnsAgent()
-        print_success("Returns Agent initialized successfully")
+        result = process_return(return_data)
         
-        # Test return validation
-        result = await agent.validate_return({
-            "order_id": 1001,
-            "reason": "Product defective",
-            "customer_id": 1
-        })
-        print_info(f"Return validation result: {result}")
-        print_success("Returns Agent test passed")
-        return True
+        if result.get('status'):
+            print_success(f"Returns Agent: {result['status']}")
+            return True
+        else:
+            print_warning("Returns Agent returned unexpected format")
+            return False
+            
     except Exception as e:
-        print_warning(f"Returns Agent test failed: {str(e)}")
+        print_error(f"Returns Agent failed: {str(e)}")
         return False
 
-async def test_inventory_agent():
-    """Test the Inventory Intelligence Agent"""
-    print_section("Testing Inventory Intelligence Agent")
+
+def test_inventory_agent():
+    """Test Inventory Intelligence Agent"""
+    print_header("Testing Inventory Intelligence Agent")
+    
     try:
-        from agents.inventory_intelligence_agent import InventoryIntelligenceAgent
-        agent = InventoryIntelligenceAgent()
-        print_success("Inventory Intelligence Agent initialized successfully")
+        result = analyze_inventory_levels(product_id=1, threshold=10)
         
-        # Test inventory analysis
-        result = await agent.analyze_stock_levels()
-        print_info(f"Inventory analysis result: {result}")
-        print_success("Inventory Intelligence Agent test passed")
-        return True
+        if result.get('status'):
+            print_success(f"Inventory Agent: {result['status']}")
+            return True
+        else:
+            print_warning("Inventory Agent returned unexpected format")
+            return False
+            
     except Exception as e:
-        print_warning(f"Inventory Intelligence Agent test failed: {str(e)}")
+        print_error(f"Inventory Agent failed: {str(e)}")
         return False
 
-async def test_salesforce_agent():
-    """Test the Salesforce Sync Agent"""
-    print_section("Testing Salesforce Sync Agent")
+
+def test_salesforce_agent():
+    """Test Salesforce Agent"""
+    print_header("Testing Salesforce Agent")
+    
+    customer_data = {
+        "customer_email": "john.doe@example.com",
+        "customer_name": "John Doe"
+    }
+    
     try:
-        from agents.salesforce_agent import SalesforceAgent
-        agent = SalesforceAgent()
-        print_success("Salesforce Agent initialized successfully")
+        result = sync_customer_data(customer_data)
         
-        # Test CRM sync (mock mode)
-        result = await agent.sync_customer_data({
-            "customer_id": 1,
-            "name": "Alice Johnson",
-            "email": "alice@example.com"
-        })
-        print_info(f"CRM sync result: {result}")
-        print_success("Salesforce Agent test passed")
-        return True
+        if result.get('status'):
+            print_success(f"Salesforce Agent: {result['status']}")
+            return True
+        else:
+            print_warning("Salesforce Agent returned unexpected format")
+            return False
+            
     except Exception as e:
-        print_warning(f"Salesforce Agent test failed: {str(e)}")
+        print_error(f"Salesforce Agent failed: {str(e)}")
         return False
 
-async def test_escalation_agent():
-    """Test the Escalation Management Agent"""
-    print_section("Testing Escalation Management Agent")
+
+def test_escalation_agent():
+    """Test Escalation Agent"""
+    print_header("Testing Escalation Agent")
+    
+    escalation_data = {
+        "customer_email": "angry@example.com",
+        "issue_description": "Order never arrived after 2 weeks",
+        "severity": "High"
+    }
+    
     try:
-        from agents.escalation_agent import EscalationAgent
-        agent = EscalationAgent()
-        print_success("Escalation Agent initialized successfully")
+        result = escalate_issue(escalation_data)
         
-        # Test escalation handling
-        result = await agent.handle_escalation({
-            "ticket_id": 101,
-            "priority": "HIGH",
-            "issue": "Payment failure"
-        })
-        print_info(f"Escalation handling result: {result}")
-        print_success("Escalation Agent test passed")
-        return True
+        if result.get('status'):
+            print_success(f"Escalation Agent: {result['status']}")
+            return True
+        else:
+            print_warning("Escalation Agent returned unexpected format")
+            return False
+            
     except Exception as e:
-        print_warning(f"Escalation Agent test failed: {str(e)}")
+        print_error(f"Escalation Agent failed: {str(e)}")
         return False
 
-async def test_agent_collaboration():
-    """Test multi-agent collaboration workflow"""
-    print_section("Testing Multi-Agent Collaboration")
+
+def test_agent_collaboration():
+    """Test multi-agent collaboration via Orchestrator"""
+    print_header("Testing Agent Collaboration")
+    
     try:
-        from agents.orchestrator_agent import OrchestratorAgent
-        from agents.order_agent import OrderAgent
-        from agents.fraud_agent import FraudAgent
+        # Test routing to different specialists
+        test_cases = [
+            ("I need to return my order", "RETURNS"),
+            ("This transaction looks suspicious", "FRAUD"),
+            ("Check stock for product 123", "INVENTORY")
+        ]
         
-        orchestrator = OrchestratorAgent()
-        order_agent = OrderAgent()
-        fraud_agent = FraudAgent()
+        all_passed = True
+        for query, expected_specialist in test_cases:
+            result = route_customer_query(query, "test@example.com")
+            if expected_specialist in result.get('specialist', ''):
+                print_success(f"Routed '{query[:30]}...' → {result['specialist']}")
+            else:
+                print_warning(f"Unexpected routing for '{query[:30]}...'")
+                all_passed = False
         
-        print_info("Simulating: New order -> Fraud check -> Order processing")
+        return all_passed
         
-        # Step 1: Orchestrator receives new order
-        print_info("Step 1: Orchestrator receives order request")
-        task = await orchestrator.delegate_task("Process new order for customer #1")
-        
-        # Step 2: Fraud agent checks the transaction
-        print_info("Step 2: Fraud agent analyzes transaction")
-        fraud_result = await fraud_agent.analyze_transaction({
-            "order_id": 1007,
-            "amount": 299.99,
-            "customer_id": 1
-        })
-        
-        # Step 3: If not fraud, order agent processes
-        if fraud_result.get("risk_level") != "HIGH":
-            print_info("Step 3: Order agent processes the order")
-            order_result = await order_agent.process_order({
-                "customer_id": 1,
-                "items": [{"product_id": 8, "quantity": 1}],
-                "total": 299.99
-            })
-            print_success(f"Order processed successfully: {order_result}")
-        
-        print_success("Multi-Agent Collaboration test passed")
-        return True
     except Exception as e:
-        print_warning(f"Multi-Agent Collaboration test failed: {str(e)}")
+        print_error(f"Collaboration test failed: {str(e)}")
         return False
 
-async def main():
+
+def main():
     """Run all agent tests"""
-    print_header("Multi-Agent System Test Suite")
+    print_header("Multi-Agent System Test Suite (LangChain)")
     print_info(f"Test started at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    print_info("LLM: Ollama (llama3.2:1b)")
+    print_info("Framework: LangChain with direct tool calling")
     
     results = {
-        "Orchestrator Agent": await test_orchestrator_agent(),
-        "Order Agent": await test_order_agent(),
-        "Fraud Agent": await test_fraud_agent(),
-        "Returns Agent": await test_returns_agent(),
-        "Inventory Intelligence Agent": await test_inventory_agent(),
-        "Salesforce Agent": await test_salesforce_agent(),
-        "Escalation Agent": await test_escalation_agent(),
-        "Agent Collaboration": await test_agent_collaboration(),
+        "Orchestrator Agent": test_orchestrator_agent(),
+        "Order Agent": test_order_agent(),
+        "Fraud Agent": test_fraud_agent(),
+        "Returns Agent": test_returns_agent(),
+        "Inventory Intelligence Agent": test_inventory_agent(),
+        "Salesforce Agent": test_salesforce_agent(),
+        "Escalation Agent": test_escalation_agent(),
+        "Agent Collaboration": test_agent_collaboration(),
     }
     
     # Summary
@@ -242,18 +271,27 @@ async def main():
     total = len(results)
     
     for agent, result in results.items():
-        status = "PASSED" if result else "FAILED"
-        color = Colors.OKGREEN if result else Colors.FAIL
-        print(f"{color}{agent}: {status}{Colors.ENDC}")
+        if result:
+            print_success(f"{agent}: PASSED")
+        else:
+            print_error(f"{agent}: FAILED")
     
     print(f"\n{Colors.BOLD}Overall: {passed}/{total} tests passed{Colors.ENDC}")
     
     if passed == total:
-        print_success("All agent tests passed!")
+        print_success("🎉 All agent tests passed!")
+    elif passed >= 6:
+        print_warning(f"⚠️  {total - passed} agent(s) need attention")
     else:
-        print_warning(f"{total - passed} agent(s) need attention")
+        print_error(f"❌ {total - passed} agents failed - review needed")
     
     print_info(f"Test completed at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    
+    print(f"\n{Colors.OKCYAN}{'='*70}{Colors.ENDC}")
+    print(f"{Colors.OKCYAN}Note: Some agents may show warnings due to microservices not running.{Colors.ENDC}")
+    print(f"{Colors.OKCYAN}This is expected behavior for isolated agent testing.{Colors.ENDC}")
+    print(f"{Colors.OKCYAN}{'='*70}{Colors.ENDC}\n")
+
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()

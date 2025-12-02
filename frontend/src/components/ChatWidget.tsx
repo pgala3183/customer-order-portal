@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { MessageSquare, X, Send } from 'lucide-react'
 
 const ChatWidget = () => {
@@ -8,14 +8,46 @@ const ChatWidget = () => {
     ])
     const [input, setInput] = useState("")
 
-    const handleSend = () => {
+    const handleSend = async () => {
         if (!input.trim()) return
-        setMessages([...messages, { text: input, isUser: true }])
+        const userMessage = input
+        setMessages([...messages, { text: userMessage, isUser: true }])
         setInput("")
-        // Simulate AI response
-        setTimeout(() => {
-            setMessages(prev => [...prev, { text: "I'm processing your request...", isUser: false }])
-        }, 1000)
+
+        // Add loading message
+        setMessages(prev => [...prev, { text: "Processing your request...", isUser: false }])
+
+        try {
+            // Call the backend chatbot API
+            const response = await fetch('http://localhost:8000/api/chatbot/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${localStorage.getItem('token') || ''}`
+                },
+                body: JSON.stringify({
+                    message: userMessage,
+                    user_email: localStorage.getItem('user_email') || 'guest@example.com'
+                })
+            })
+
+            if (response.ok) {
+                const data = await response.json()
+                // Replace loading message with actual response
+                setMessages(prev => prev.slice(0, -1).concat({ text: data.response, isUser: false }))
+            } else {
+                setMessages(prev => prev.slice(0, -1).concat({
+                    text: "Sorry, I couldn't process your request. Please try again.",
+                    isUser: false
+                }))
+            }
+        } catch (error) {
+            console.error('Chat error:', error)
+            setMessages(prev => prev.slice(0, -1).concat({
+                text: "Sorry, I'm having trouble connecting to the AI agents. Please ensure the backend is running.",
+                isUser: false
+            }))
+        }
     }
 
     return (

@@ -1,65 +1,99 @@
-from crewai import Agent, Task, Crew
-from langchain_openai import ChatOpenAI
-from backend.agents.tools.salesforce_tools import get_salesforce_client
-from langchain.tools import tool
+"""
+Salesforce Integration Agent
+
+Syncs customer data and creates support cases in Salesforce.
+"""
+
+from backend.agents.agent_framework import BaseAgent
+from backend.agents.tools.salesforce_tools import create_salesforce_case
+from langchain_core.tools import tool
+from simple_salesforce import Salesforce
 import os
 
-llm = ChatOpenAI(
-    model=os.getenv("OPENAI_MODEL_NAME", "gpt-4"),
-    api_key=os.getenv("OPENAI_API_KEY")
-)
 
 @tool
-def sync_customer_to_salesforce(user_data: dict) -> str:
-    """
-    Syncs a user to Salesforce as a Contact.
+def sync_customer_to_salesforce(customer_email: str, customer_name: str) -> dict:
+    """Sync customer information to Salesforce.
+    
+    Args:
+        customer_email: Customer's email address
+        customer_name: Customer's full name
+        
+    Returns:
+        Dict with sync status and contact_id if successful
     """
     try:
-        sf = get_salesforce_client()
+        sf = Salesforce(
+            username=os.getenv("SALESFORCE_USERNAME"),
+            password=os.getenv("SALESFORCE_PASSWORD"),
+            security_token=os.getenv("SALESFORCE_SECURITY_TOKEN")
+        )
+        
         # Check if contact exists
-        query = f"SELECT Id FROM Contact WHERE Email = '{user_data['email']}'"
+        query = f"SELECT Id FROM Contact WHERE Email = '{customer_email}'"
         results = sf.query(query)
         
         if results['totalSize'] > 0:
-            # Update
             contact_id = results['records'][0]['Id']
-            sf.Contact.update(contact_id, {'LastName': user_data.get('last_name', 'Unknown')})
-            return f"Updated Contact {contact_id}"
-        else:
-            # Create
-            sf.Contact.create({
-                'LastName': user_data.get('last_name', 'Unknown'),
-                'Email': user_data['email']
-            })
-            return "Created new Contact"
+            return {
+                "status": "exists",
+                "contact_id": contact_id,
+                "message": "Customer already exists in Salesforce"
+            }
+        
+        # Create new contact
+        contact = sf.Contact.create({
+            'Email': customer_email,
+            'LastName': customer_name,
+            'LeadSource': 'Web'
+        })
+        
+        return {
+            "status": "created",
+            "contact_id": contact['id'],
+            "message": f"Customer synced to Salesforce with ID: {contact['id']}"
+        }
     except Exception as e:
-        return f"Sync failed: {str(e)}"
+        return {
+            "status": "failed",
+            "error": str(e)
+        }
 
-salesforce_agent = Agent(
-    role='Salesforce Integration Specialist',
-    goal='Ensure data consistency between the portal and Salesforce',
-    backstory="""You monitor data changes and ensure that Salesforce is always up to date.
-    You handle conflicts and synchronization errors.""",
-    verbose=True,
-    allow_delegation=False,
-    tools=[sync_customer_to_salesforce],
-    llm=llm
-)
 
-def sync_data(entity_type: str, data: dict):
-    sync_task = Task(
-        description=f"""
-        Sync the following {entity_type} data to Salesforce: {data}.
-        Ensure no duplicates are created.
-        """,
-        agent=salesforce_agent
+def sync_customer_data(customer_data: dict) -> dict:
+    """
+    Sync customer data to Salesforce.
+    
+    Args:
+        customer_data: Dictionary containing customer_email and customer_name
+        
+    Returns:
+        Dict with sync results
+    """
+    agent = BaseAgent(
+        role='Salesforce Integration Specialist',
+        goal='Keep customer data synchronized with Salesforce CRM',
+        backstory="""You are an expert in CRM integration and data synchronization.
+        You ensure customer information is accurately maintained in Salesforce.""",
+        tools=[sync_customer_to_salesforce, create_salesforce_case],
+        verbose=True,
+        max_iterations=3
     )
-
-    crew = Crew(
-        agents=[salesforce_agent],
-        tasks=[sync_task],
-        verbose=2
-    )
-
-    result = crew.kickoff()
-    return result
+    
+    task = f"""
+    Sync customer to Salesforce:
+    - Email: {customer_data.get('customer_email')}
+    - Name: {customer_data.get('customer_name')}
+    
+    Use sync_customer_to_salesforce tool to create or update the customer record.
+    
+    Final Answer should indicate whether sync was successful and the contact_id.
+    """
+    
+    result = agent.execute(task, context=customer_data)
+    
+    return {
+        "status": "SYNCED" if "success" in result.lower() or "created" in result.lower() or "exists" in result.lower() else "SYNC_FAILED",
+        "message": result,
+        "customer_email": customer_data.get('customer_email')
+    }

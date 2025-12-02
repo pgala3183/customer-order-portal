@@ -1,39 +1,58 @@
-from crewai import Agent, Task, Crew
-from langchain_openai import ChatOpenAI
+"""
+Inventory Intelligence Agent
+
+Monitors stock levels and recommends reorder quantities.
+"""
+
+from backend.agents.agent_framework import BaseAgent
 from backend.agents.tools.inventory_tools import check_inventory, update_inventory
-import os
 
-llm = ChatOpenAI(
-    model=os.getenv("OPENAI_MODEL_NAME", "gpt-4"),
-    api_key=os.getenv("OPENAI_API_KEY")
-)
 
-inventory_intelligence_agent = Agent(
-    role='Inventory Intelligence Analyst',
-    goal='Optimize stock levels and predict demand',
-    backstory="""You analyze inventory trends to prevent stockouts and overstocking.
-    You suggest reorder points and identify slow-moving items.""",
-    verbose=True,
-    allow_delegation=False,
-    tools=[check_inventory, update_inventory],
-    llm=llm
-)
-
-def analyze_stock(product_id: int):
-    analysis_task = Task(
-        description=f"""
-        Check the current stock for product {product_id}.
-        Analyze if a reorder is needed based on a threshold of 10 units.
-        If stock < 10, recommend a reorder quantity.
-        """,
-        agent=inventory_intelligence_agent
+def analyze_inventory_levels(product_id: int, threshold: int = 10) -> dict:
+    """
+    Analyze inventory levels and recommend reorders.
+    
+    Args:
+        product_id: The product ID to analyze
+        threshold: Minimum stock level before reordering (default: 10)
+        
+    Returns:
+        Dict with inventory analysis and recommendations
+    """
+    # Create Inventory Intelligence Agent
+    agent = BaseAgent(
+        role='Inventory Intelligence Analyst',
+        goal='Monitor stock levels and optimize inventory',
+        backstory="""You are an expert in inventory management and demand forecasting.
+        You analyze stock levels and make data-driven reorder recommendations.""",
+        tools=[check_inventory, update_inventory],
+        verbose=True,
+        max_iterations=3
     )
-
-    crew = Crew(
-        agents=[inventory_intelligence_agent],
-        tasks=[analysis_task],
-        verbose=2
-    )
-
-    result = crew.kickoff()
-    return result
+    
+    task = f"""
+    Analyze inventory for product {product_id} with reorder threshold of {threshold} units.
+    
+    Steps:
+    1. Use check_inventory tool to get current stock level for product_id={product_id}
+    2. If stock level is below {threshold}, calculate recommended reorder quantity (suggest 2x threshold)
+    3. Return analysis with current stock, threshold, and reorder recommendation
+    
+    Final Answer should include:
+    - Current stock level
+    - Whether reorder is needed
+    - Recommended reorder quantity (if needed)
+    """
+    
+    result = agent.execute(task, context={"product_id": product_id, "threshold": threshold})
+    
+    # Parse result for reorder recommendation
+    needs_reorder = "reorder" in result.lower() and ("needed" in result.lower() or "recommend" in result.lower())
+    
+    return {
+        "product_id": product_id,
+        "threshold": threshold,
+        "needs_reorder": needs_reorder,
+        "analysis": result,
+        "status": "REORDER_RECOMMENDED" if needs_reorder else "STOCK_ADEQUATE"
+    }
